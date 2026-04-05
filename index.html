@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vastu Assistant – Floor Plan Analyzer | Powerful Tools</title>
+<meta name="description" content="AI-powered Vastu Floor Plan Analyzer with 16-zone Shakti Chakra, Mass Gravity Center, and zone-wise Vastu analysis. No AutoCAD required.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./index.css">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ── Zone Data ──────────────────────────────────────────────────────────────
+const ZONES = [
+  { s:'N',  color:'#22c55e', light:'#dcfce7', deity:'Kubera',     planet:'Mercury', el:'Water',   angle:0,     q:'Career, Finance, Opportunities',      g:'Study, Cash locker, Home office',      av:'Toilets, Heavy storage, Kitchen',      info:'North is ruled by Kubera (God of Wealth). A strong North zone brings career advancement, financial inflow, and new opportunities. Best for study rooms, north‑facing entrances, and cash lockers. Toilets or kitchens here block money flow.' },
+  { s:'NNE',color:'#4ade80', light:'#f0fdf4', deity:'Shikhi',     planet:'Mercury', el:'Water+', angle:22.5,  q:'Knowledge, Clarity, Spiritual Growth', g:'Puja room, Library, Meditation',        av:'Toilets, Bedroom, Kitchen',             info:'NNE governed by Shikhi enhances knowledge and clarity. Keep this zone open and clean. A puja room or meditation corner here channels spiritual energy and mental sharpness.' },
+  { s:'NE',  color:'#86efac',light:'#ecfdf5', deity:'Ishwar',     planet:'Jupiter', el:'Space',   angle:45,    q:'Divine Wisdom, Clarity, Blessings',    g:'Puja/prayer room, Water feature',       av:'Toilets, Master bedroom, Staircase',    info:'NE (Ishaan) is the most sacred Vastu corner, ruled by Jupiter. Divine wisdom, spiritual blessings, and mental clarity emanate from here. Keep it open, light, and sacred. Never burden NE with toilets or heavy structures.' },
+  { s:'ENE', color:'#fdba74', light:'#fff7ed', deity:'Parjanya',  planet:'Sun',     el:'Air+',    angle:67.5,  q:'Health, Immunity, Vitality',           g:'Balcony, Bathroom, Yoga space',         av:'Bedroom, Store room, Garage',           info:'ENE under Parjanya governs immunity and physical vitality. Morning sunlight here energizes the body. Open balconies and bathrooms thrive. Blocked ENE leads to recurring health issues and low stamina.' },
+  { s:'E',   color:'#fbbf24', light:'#fffbeb', deity:'Jayant',    planet:'Sun',     el:'Air',     angle:90,    q:'Success, Recognition, Fame',           g:'Main entrance, Living room, Study',     av:'Toilets, Store, Garage, Staircase',     info:'East (Jayant) represents the rising Sun — success, recognition, and achievement. Best direction for main entrance. A strong East brings visibility and leadership opportunities. Toilets or storage here block incoming solar energy.' },
+  { s:'ESE', color:'#fde047', light:'#fefce8', deity:'Indra',     planet:'Venus',   el:'Air+Fire',angle:112.5, q:'Education, Cash Flow, Intelligence',   g:"Study, Children's room, Library",       av:'Master bedroom, Store, Toilet',         info:"ESE under Indra enhances intelligence, academic excellence, and incoming cash flow. Children's rooms and study spaces here boost academic performance and sharp financial thinking." },
+  { s:'SE',  color:'#f97316', light:'#fff7ed', deity:'Agni',      planet:'Venus',   el:'Fire',    angle:135,   q:'Confidence, Energy, Transformation',  g:'Kitchen, Electrical panel, Generator',  av:'Water tank, Master bedroom, Sump',      info:'SE (Agni) is the fire corner ruled by Venus. Kitchen is most auspicious here. Electrical equipment, generators, and inverters belong in SE. Water elements in SE create fire‑water conflict causing health problems.' },
+  { s:'SSE', color:'#ef4444', light:'#fef2f2', deity:'Vitatha',   planet:'Mars',    el:'Fire+',   angle:157.5, q:'Legal Matters, Confidence, Business',  g:'Dining room, Guest bedroom, Gym',       av:'Main entrance, Financial safe, Bedroom',info:'SSE under Vitatha governs legal matters and confidence. Dining or gym rooms work well here. Issues in SSE cause legal disputes and confrontational behavior in business.' },
+  { s:'S',   color:'#dc2626', light:'#fef2f2', deity:'Yama',      planet:'Mars',    el:'Earth',   angle:180,   q:'Behavior, Hard Work, Persistence',    g:'Master bedroom, Storage, Heavy items',  av:'Main entrance, Open space, Child room', info:'South (Yama) governs work ethic and persistence. The master bedroom in South promotes deep sleep and career determination. Keep South side closed and heavier; avoid main entrances here.' },
+  { s:'SSW', color:'#b45309', light:'#fef3c7', deity:'Griha-Kshat',planet:'Rahu',  el:'Earth+',  angle:202.5, q:'Expenses, Disposal, Wastage',          g:'Store room, Waste disposal, Laundry',   av:'Bedroom, Cash locker, Entrance',        info:'SSW under Griha-Kshat relates to unnecessary expenditure. Any money-related activity here causes financial drain. Best for storage and waste disposal. Activating SSW for money leads to uncontrolled spending.' },
+  { s:'SW',  color:'#78350f', light:'#fef3c7', deity:'Niruti',    planet:'Rahu',   el:'Earth',   angle:225,   q:'Stability, Relationships, Security',  g:"Owner's bedroom/office, Heavy storage, Vault", av:'Open terrace, Underground water, Toilet', info:'SW (Niruti) zone grounds stability, relationships, and security. The head of the family benefits most from bedroom and office in SW. Heavy furniture and financial safes belong here for long-term security.' },
+  { s:'WSW', color:'#7c3aed', light:'#f5f3ff', deity:'Dauvarik',  planet:'Saturn', el:'Earth+',  angle:247.5, q:'Savings, Assets, Invested Wealth',    g:"Walk-in closet, Locker room, Pantry",   av:"Children's room, Study, Open balcony",  info:'WSW under Dauvarik governs accumulated savings and fixed assets. Lockers and safes here ensure long-term protection and growth of wealth. Avoid active-use rooms in WSW.' },
+  { s:'W',   color:'#3b82f6', light:'#eff6ff', deity:'Varuna',    planet:'Saturn', el:'Space',   angle:270,   q:'Profits, Gains, Satisfaction',        g:"Dining room, Children's room, Bedroom", av:'Main entrance, Toilets, Overhead tank', info:'West (Varuna) represents profits and personal satisfaction. Children\'s rooms and dining rooms thrive in the West. A balanced West ensures you receive full rewards for hard work.' },
+  { s:'WNW', color:'#60a5fa', light:'#eff6ff', deity:'Sugriva',   planet:'Moon',   el:'Space+',  angle:292.5, q:'Sleep Quality, Relaxation, Rest',     g:'Guest bedroom, Recreation room',        av:'Home office, Study, Work desk',         info:'WNW under Sugriva governs quality of sleep. Guest bedrooms and recreation rooms are ideal here. Placing a home office here creates lethargy and reduces daytime productivity.' },
+  { s:'NW',  color:'#93c5fd', light:'#dbeafe', deity:'Vayu',      planet:'Moon',   el:'Air',     angle:315,   q:'Networking, Support, Communication',  g:'Guest room, Garage, Bank activities',   av:"Owner's bedroom, Financial safe",       info:'NW (Vayu) governs networking, travel, and social support. Ideal for guest rooms and garages. Marketers and salespeople benefit from offices in NW. Unbalanced NW creates restlessness and instability.' },
+  { s:'NNW', color:'#6366f1', light:'#f0f0ff', deity:'Mukhya',    planet:'Moon',   el:'Air+',    angle:337.5, q:'Attraction, Desires, Charisma',       g:"Guest room, Young adult room, Marketing", av:"Marital bedroom, Child bedroom, Gold locker", info:'NNW under Mukhya governs attraction and charisma. Benefits sales and marketing professionals. Avoid placing the marital bedroom here as it can create relationship instability and excessive desires.' },
+];
+
+const DEVTAS = [
+  { name:'Bhudhar', dir:'North',  icon:'⬆', bg:'#dcfce7', color:'#16a34a', desc:'Lord of Earth and financial foundation. Governs career stability, job security, and ground‑level wealth. Weakness here causes job instability and financial insecurity.' },
+  { name:'Aryama',  dir:'East',   icon:'➡', bg:'#fffbeb', color:'#b45309', desc:'Lord of cosmic order and contracts. Governs professional recognition, social standing, and contractual relationships. Imbalance causes recognition issues and legal disputes.' },
+  { name:'Vivaswan',dir:'South',  icon:'⬇', bg:'#fef2f2', color:'#991b1b', desc:'Lord of the Sun and manifestation. Governs the ability to convert intentions into tangible results. Weakness causes efforts not yielding results and blocked manifestation.' },
+  { name:'Mitra',   dir:'West',   icon:'⬅', bg:'#eff6ff', color:'#1d4ed8', desc:'Lord of friendship and cooperative prosperity. Governs partnership profits, friendly alliances, and mutual support. Imbalance causes friendship betrayal and partnership losses.' },
+];
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function drawArc(cx, cy, r, a1, a2) {
+  const s=(a1-90)*Math.PI/180, e=(a2-90)*Math.PI/180;
+  return `M${cx} ${cy} L${cx+r*Math.cos(s)} ${cy+r*Math.sin(s)} A${r} ${r} 0 0 1 ${cx+r*Math.cos(e)} ${cy+r*Math.sin(e)} Z`;
+}
+
+function rayHit(cx,cy,angle,poly) {
+  const dx=Math.cos(angle), dy=Math.sin(angle);
+  let t=Infinity;
+  for(let i=0;i<poly.length;i++){
+    const p1=poly[i], p2=poly[(i+1)%poly.length];
+    const ex=p2.x-p1.x, ey=p2.y-p1.y;
+    const d=dx*ey-dy*ex;
+    if(Math.abs(d)<1e-10) continue;
+    const ti=((p1.x-cx)*ey-(p1.y-cy)*ex)/d;
+    const si=((p1.x-cx)*dy-(p1.y-cy)*dx)/d;
+    if(ti>0&&si>=0&&si<=1) t=Math.min(t,ti);
+  }
+  return t===Infinity?0:t;
+}
+
+function calcZoneAreas(poly, cx, cy, rot, W, H) {
+  if(!poly||poly.length<3) return null;
+  const px=poly.map(p=>({x:(p.x/100)*W, y:(p.y/100)*H}));
+  const ccx=(cx/100)*W, ccy=(cy/100)*H;
+  const rpp=24, za=22.5;
+  const areas=ZONES.map((z,i)=>{
+    let total=0;
+    for(let r=0;r<rpp;r++){
+      const deg=z.angle-(za/2)+(r+.5)*(za/rpp)+rot-90;
+      const rad=deg*Math.PI/180;
+      const hit=rayHit(ccx,ccy,rad,px);
+      total+=hit;
+    }
+    const avg=total/rpp;
+    return (avg*avg*za*Math.PI/180)/2;
+  });
+  const total=areas.reduce((a,b)=>a+b,0);
+  if(total===0) return ZONES.map(()=>0);
+  return areas.map(a=>(a/total)*100);
+}
+
+function centroid(pts) {
+  if(!pts.length) return {x:50,y:50};
+  return {x:pts.reduce((s,p)=>s+p.x,0)/pts.length, y:pts.reduce((s,p)=>s+p.y,0)/pts.length};
+}
+
+// ── Panel Components ───────────────────────────────────────────────────────
+function InstructionsPanel() {
+  const steps=[
+    ['1','Upload your floor plan image using "Click to Upload" in the Shakti Chakra panel.'],
+    ['2','Switch to "Tracking Points" tool in the toolbar and click along the building corners to trace the floor plan perimeter.'],
+    ['3','The Mass Gravity Center (C.O.M) is automatically calculated. Drag the red dot to fine‑tune it manually.'],
+    ['4','Adjust the Shakti Chakra grid rotation to align True North using the rotation slider.'],
+    ['5','Use "Zone Wise Area" panel to view the area distribution across all 16 MahaVastu zones.'],
+    ['6','Review Devtas analysis for the 4 cardinal energy fields from the Brahma Sthan.'],
+    ['7','Print or export your Vastu analysis report using the toolbar export button.'],
+  ];
+  return (<div className="ps">
+    <div className="ps-title">How to Use</div>
+    {steps.map(([n,t])=>(
+      <div key={n} className="instr-step">
+        <div className="instr-num">{n}</div>
+        <div style={{fontSize:'0.79rem',lineHeight:1.55,color:'#374151'}}>{t}</div>
+      </div>
+    ))}
+    <div style={{marginTop:4,padding:'10px 12px',background:'#fffbeb',borderRadius:8,border:'1px solid #fde68a',fontSize:'0.76rem',color:'#92400e',lineHeight:1.5}}>
+      <strong>Tip:</strong> For best results, upload a clean, top-view floor plan image with clear boundary lines.
+    </div>
+  </div>);
+}
+
+function ShaktiPanel({imageSrc,rotation,setRotation,opacity,setOpacity,scale,setScale,showGrid,setShowGrid,onUpload}) {
+  return (<div className="ps">
+    <div className="ps-title">Floor Plan</div>
+    <div className="upload-box" onClick={onUpload}>
+      <div className="ub-icon">📤</div>
+      <div style={{fontWeight:600,marginBottom:2}}>{imageSrc?'Replace Layout':'Click to Upload'}</div>
+      <div style={{fontSize:'0.72rem'}}>PNG, JPG, PDF, SVG</div>
+    </div>
+    <div className="ps-title" style={{marginTop:8}}>Shakti Chakra</div>
+    <div className="toggle-row">
+      <span style={{fontSize:'0.82rem',fontWeight:600}}>Show Grid Overlay</span>
+      <label className="toggle">
+        <input type="checkbox" checked={showGrid} onChange={e=>setShowGrid(e.target.checked)}/>
+        <span className="toggle-slider"/>
+      </label>
+    </div>
+    <div className="ps-label">Grid Rotation (True North)</div>
+    <div className="slider-row">
+      <input type="range" min="-180" max="180" value={rotation} onChange={e=>setRotation(+e.target.value)}/>
+      <span className="slider-val">{rotation}°</span>
+    </div>
+    <div className="ps-label">Overlay Opacity</div>
+    <div className="slider-row">
+      <input type="range" min="0" max="100" value={opacity} onChange={e=>setOpacity(+e.target.value)}/>
+      <span className="slider-val">{opacity}%</span>
+    </div>
+    <div className="ps-label">Grid Scale</div>
+    <div className="slider-row">
+      <input type="range" min="50" max="300" value={scale} onChange={e=>setScale(+e.target.value)}/>
+      <span className="slider-val">{scale}%</span>
+    </div>
+  </div>);
+}
+
+function BasicVastuPanel({zoneAreas}) {
+  const sorted = zoneAreas ? [...ZONES].map((z,i)=>({...z,pct:zoneAreas[i]})).sort((a,b)=>b.pct-a.pct) : null;
+  return (<div className="ps">
+    <div className="ps-title">Basic Vastu Analysis</div>
+    {!zoneAreas && (<div style={{fontSize:'0.8rem',color:'#6b7280',lineHeight:1.6,padding:'8px 0'}}>Use Tracking Points tool to trace your floor plan boundary. Zone analysis will appear automatically once at least 3 points are marked.</div>)}
+    {sorted && (<>
+      <div style={{fontSize:'0.78rem',fontWeight:600,marginBottom:4}}>Top Zones by Area Coverage</div>
+      {sorted.slice(0,6).map(z=>(
+        <div key={z.s} style={{marginBottom:10}}>
+          <div style={{display:'flex',justifyContent:'space-between',marginBottom:3}}>
+            <span style={{display:'flex',alignItems:'center',gap:5,fontWeight:600,fontSize:'0.8rem'}}>
+              <span className="zone-dot" style={{background:z.color}}/>
+              {z.s} – {z.deity}
+            </span>
+            <span style={{fontWeight:700,fontSize:'0.8rem',color:z.color}}>{z.pct.toFixed(1)}%</span>
+          </div>
+          <div style={{height:5,borderRadius:3,overflow:'hidden',background:'#f1f5f9'}}>
+            <div style={{width:`${Math.min(z.pct,100)}%`,height:'100%',background:z.color,borderRadius:3,transition:'width .4s'}}/>
+          </div>
+          <div style={{fontSize:'0.71rem',color:'#6b7280',marginTop:3}}>{z.q}</div>
+        </div>
+      ))}
+    </>)}
+  </div>);
+}
+
+function ZoneAreaPanel({zoneAreas, trackingPoints}) {
+  const totalPts=trackingPoints.length;
+  return (<div className="ps">
+    <div className="ps-title">Zone Wise Area</div>
+    {!zoneAreas && (<div style={{fontSize:'0.8rem',color:'#6b7280',lineHeight:1.6,padding:'8px 0'}}>Trace your floor plan using Tracking Points to calculate zone-wise area distribution.</div>)}
+    {zoneAreas && (<>
+      <div style={{fontSize:'0.73rem',color:'#6b7280',marginBottom:4}}>{totalPts} tracking points · Area by zone</div>
+      <div className="zone-bar-wrap">
+        {ZONES.map((z,i)=><div key={z.s} className="zone-bar-seg" style={{background:z.color,width:`${zoneAreas[i].toFixed(1)}%`}} title={`${z.s}: ${zoneAreas[i].toFixed(1)}%`}/>)}
+      </div>
+      <table className="zone-table">
+        <thead><tr><th>Zone</th><th>Deity</th><th>Area%</th><th>Quality</th></tr></thead>
+        <tbody>
+          {ZONES.map((z,i)=>(
+            <tr key={z.s}>
+              <td><span style={{display:'flex',alignItems:'center',gap:4}}>
+                <span className="zone-dot" style={{background:z.color}}/>{z.s}
+              </span></td>
+              <td style={{color:'#374151',fontSize:'0.71rem'}}>{z.deity}</td>
+              <td style={{fontWeight:700,color:z.color}}>{zoneAreas[i].toFixed(1)}%</td>
+              <td style={{color:'#6b7280',fontSize:'0.7rem'}}>{z.q.split(',')[0]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>)}
+  </div>);
+}
+
+function DevtasPanel() {
+  return (<div className="ps">
+    <div className="ps-title">4 Cardinal Devtas</div>
+    <div style={{fontSize:'0.76rem',color:'#6b7280',lineHeight:1.5,marginBottom:4}}>
+      The 4 Devtas radiate energy from the Brahma Sthan (center) towards the four cardinal faces of the building.
+    </div>
+    {DEVTAS.map(d=>(
+      <div key={d.name} className="devta-card">
+        <div className="devta-icon" style={{background:d.bg,color:d.color}}>
+          <span style={{fontSize:'1.4rem'}}>{d.icon}</span>
+        </div>
+        <div>
+          <div className="devta-name" style={{color:d.color}}>{d.name}</div>
+          <div className="devta-dir">{d.dir} Face</div>
+          <div className="devta-desc">{d.desc}</div>
+        </div>
+      </div>
+    ))}
+  </div>);
+}
+
+function AdvDevtasPanel({zoneAreas}) {
+  return (<div className="ps">
+    <div className="ps-title">Advanced Devtas Marking</div>
+    {!zoneAreas && (<div style={{fontSize:'0.8rem',color:'#6b7280',lineHeight:1.6,padding:'8px 0'}}>Trace floor plan boundary first to see detailed Devtas energy analysis per zone.</div>)}
+    {zoneAreas && ZONES.map((z,i)=>(
+      <div key={z.s} style={{borderBottom:'1px solid #f1f5f9',paddingBottom:10,marginBottom:10}}>
+        <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:5}}>
+          <span className="zone-pill" style={{background:z.light,color:z.color||'#374151'}}>
+            <span className="zone-dot" style={{background:z.color}}/>{z.s}
+          </span>
+          <span style={{fontWeight:600,fontSize:'0.79rem'}}>{z.deity}</span>
+          <span style={{marginLeft:'auto',fontWeight:700,fontSize:'0.79rem',color:z.color}}>{zoneAreas[i].toFixed(1)}%</span>
+        </div>
+        <div style={{fontSize:'0.7rem',color:'#6b7280',marginBottom:4}}><strong>Good for:</strong> {z.g}</div>
+        <div style={{fontSize:'0.7rem',color:'#e11d48'}}><strong>Avoid:</strong> {z.av}</div>
+      </div>
+    ))}
+  </div>);
+}
+
+// ── Main App ───────────────────────────────────────────────────────────────
+const App = () => {
+  const [imageSrc, setImageSrc] = useState(null);
+  const [center, setCenter] = useState({x:50,y:50});
+  const [rotation, setRotation] = useState(0);
+  const [opacity, setOpacity] = useState(35);
+  const [scale, setScale] = useState(130);
+  const [showGrid, setShowGrid] = useState(true);
+  const [activeTab, setActiveTab] = useState('instructions');
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [activeTool, setActiveTool] = useState('select');
+  const [trackingPoints, setTrackingPoints] = useState([]);
+  const [zoneAreas, setZoneAreas] = useState(null);
+  const [dim, setDim] = useState({width:0,height:0});
+
+  const fileRef = useRef(null);
+  const wsRef = useRef(null);
+
+  const maxR = Math.max(dim.width, dim.height) * (scale/100);
+  const cx = (center.x/100)*dim.width;
+  const cy = (center.y/100)*dim.height;
+
+  useEffect(()=>{
+    if(trackingPoints.length>=3 && dim.width>0) {
+      setZoneAreas(calcZoneAreas(trackingPoints, center.x, center.y, rotation, dim.width, dim.height));
+    }
+  },[trackingPoints, center, rotation, dim]);
+
+  const handleFile = e => {
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=ev=>{ setImageSrc(ev.target.result); setCenter({x:50,y:50}); setRotation(0); setTrackingPoints([]); setZoneAreas(null); };
+    r.readAsDataURL(f);
+  };
+
+  const onImgLoad = e => setDim({width:e.target.clientWidth, height:e.target.clientHeight});
+
+  const dragMove = useCallback(e=>{
+    if(!wsRef.current) return;
+    const rect=wsRef.current.getBoundingClientRect();
+    setCenter({
+      x:Math.max(0,Math.min(100,((e.clientX-rect.left)/rect.width)*100)),
+      y:Math.max(0,Math.min(100,((e.clientY-rect.top)/rect.height)*100)),
+    });
+  },[]);
+
+  const startDrag = e => {
+    e.preventDefault(); e.stopPropagation();
+    document.addEventListener('mousemove',dragMove);
+    document.addEventListener('mouseup',()=>document.removeEventListener('mousemove',dragMove),{once:true});
+  };
+
+  const handleCanvasClick = e => {
+    if(activeTool!=='tracking' || !wsRef.current) return;
+    const rect=wsRef.current.getBoundingClientRect();
+    const newPts=[...trackingPoints,{x:((e.clientX-rect.left)/rect.width)*100, y:((e.clientY-rect.top)/rect.height)*100}];
+    setTrackingPoints(newPts);
+    setCenter(centroid(newPts));
+  };
+
+  const handleTabClick = tab => { if(activeTab===tab) setPanelOpen(p=>!p); else { setActiveTab(tab); setPanelOpen(true); } };
+
+  const NAV = [
+    {id:'instructions',icon:'📋',label:'Instructions'},
+    {id:'shakti',icon:'☸️',label:'Shakti\nChakra'},
+    {id:'vastu-analysis',icon:'🏠',label:'Basic\nVastu'},
+    {id:'zone-area',icon:'📊',label:'Zone\nWise Area'},
+    {id:'devtas',icon:'🕉️',label:'Devtas'},
+    {id:'adv-devtas',icon:'⭐',label:'Adv.\nDevtas'},
+  ];
+  const TOOLS = [
+    {id:'select',icon:'↖',label:'Select'},
+    {id:'tracking',icon:'📍',label:'Tracking Points'},
+    {id:'trace',icon:'✏️',label:'Trace'},
+    {id:'cd',icon:'⊕',label:'CD'},
+    {id:'sc-adjust',icon:'⟳',label:'SC Adjust'},
+  ];
+
+  const exportReport = () => window.print();
+
+  // tracking polygon path
+  const polyPath = trackingPoints.length>1
+    ? `M${trackingPoints.map(p=>`${(p.x/100)*dim.width} ${(p.y/100)*dim.height}`).join(' L')} Z`
+    : null;
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',height:'100vh',overflow:'hidden'}}>
+      {/* Navbar */}
+      <nav className="navbar">
+        <div className="navbar-brand">
+          <div className="brand-logo">
+            <svg viewBox="0 0 32 32" width="32" height="32"><rect width="32" height="32" rx="6" fill="#1e40af"/><polygon points="16,5 27,26 5,26" fill="none" stroke="white" strokeWidth="2.5"/><circle cx="16" cy="16" r="3.5" fill="white"/></svg>
+          </div>
+          <div><div className="brand-name">Powerful Tools</div><div className="brand-sub">By Acharya Preeti Sharma</div></div>
+        </div>
+        <div className="navbar-center"><span className="app-title-badge">Vastu Assistant · Floor Plan Analyzer</span></div>
+        <div className="navbar-actions">
+          <button className="btn-login">→ Login / Sign Up</button>
+        </div>
+      </nav>
+
+      <div className="app-body">
+        {/* Icon Nav */}
+        <div className="icon-nav">
+          {NAV.map(n=>(
+            <button key={n.id} className={`icon-nav-btn${activeTab===n.id&&panelOpen?' active':''}`} onClick={()=>handleTabClick(n.id)} title={n.label.replace('\n',' ')}>
+              <span className="icon-nav-icon">{n.icon}</span>
+              <span className="icon-nav-label" style={{whiteSpace:'pre-line'}}>{n.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Side Panel */}
+        {panelOpen && (
+          <div className="side-panel">
+            <div className="side-panel-header">
+              <span>{NAV.find(n=>n.id===activeTab)?.label.replace('\n',' ')}</span>
+              <button className="panel-close" onClick={()=>setPanelOpen(false)}>✕</button>
+            </div>
+            <div className="side-panel-body">
+              {activeTab==='instructions' && <InstructionsPanel/>}
+              {activeTab==='shakti' && <ShaktiPanel imageSrc={imageSrc} rotation={rotation} setRotation={setRotation} opacity={opacity} setOpacity={setOpacity} scale={scale} setScale={setScale} showGrid={showGrid} setShowGrid={setShowGrid} onUpload={()=>fileRef.current?.click()}/>}
+              {activeTab==='vastu-analysis' && <BasicVastuPanel zoneAreas={zoneAreas}/>}
+              {activeTab==='zone-area' && <ZoneAreaPanel zoneAreas={zoneAreas} trackingPoints={trackingPoints}/>}
+              {activeTab==='devtas' && <DevtasPanel/>}
+              {activeTab==='adv-devtas' && <AdvDevtasPanel zoneAreas={zoneAreas}/>}
+            </div>
+          </div>
+        )}
+
+        {/* Main */}
+        <div className="main-area">
+          <div className="toolbar">
+            <div className="toolbar-tools">
+              {TOOLS.map(t=>(
+                <button key={t.id} className={`toolbar-btn${activeTool===t.id?' active':''}`} onClick={()=>setActiveTool(t.id)}>
+                  <span>{t.icon}</span><span>{t.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="toolbar-right">
+              {activeTool==='tracking' && <span className="tb-badge">📍 Click on plan to mark points</span>}
+              {trackingPoints.length>0 && <button className="btn-clear" onClick={()=>{setTrackingPoints([]); setZoneAreas(null);}}>✕ Clear Points ({trackingPoints.length})</button>}
+              <input ref={fileRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleFile}/>
+              <button className="btn-accent" onClick={()=>fileRef.current?.click()}>📤 Upload Layout</button>
+              {imageSrc && <button className="btn-accent" style={{background:'#16a34a'}} onClick={exportReport}>🖨️ Export Report</button>}
+            </div>
+          </div>
+
+          <div className="canvas-wrap">
+            {!imageSrc && (
+              <div className="canvas-empty">
+                <div className="canvas-empty-icon">🏠</div>
+                <h2>Upload Your Floor Plan</h2>
+                <p>Upload an architectural floor plan to begin generating the 16-zone Shakti Chakra Vastu analysis overlay.</p>
+                <button className="btn-upload" onClick={()=>fileRef.current?.click()}>📤 Upload Your Layout</button>
+              </div>
+            )}
+            {imageSrc && (
+              <div className="workspace" ref={wsRef} style={{cursor:activeTool==='tracking'?'crosshair':'default'}} onClick={handleCanvasClick}>
+                <img src={imageSrc} alt="Floor Plan" onLoad={onImgLoad} style={{display:'block'}}/>
+                {dim.width>0 && (<>
+                  {/* Shakti Chakra SVG */}
+                  {showGrid && (
+                    <svg className="svgo-layer" viewBox={`0 0 ${dim.width} ${dim.height}`}>
+                      <g transform={`rotate(${rotation},${cx},${cy})`}>
+                        {ZONES.map((z,i)=>{
+                          const sa=z.angle-11.25, ea=z.angle+11.25;
+                          const d=drawArc(cx,cy,maxR,sa,ea);
+                          const tr=maxR*0.78, ta=(sa+ea)/2;
+                          const tx=cx+tr*Math.cos((ta-90)*Math.PI/180);
+                          const ty=cy+tr*Math.sin((ta-90)*Math.PI/180);
+                          return (<g key={z.s}>
+                            <path d={d} fill={z.color} fillOpacity={opacity/100} stroke="rgba(255,255,255,0.5)" strokeWidth="1.5"/>
+                            <text x={tx} y={ty} fill="white" fontSize="14" fontWeight="800" textAnchor="middle" alignmentBaseline="middle" style={{filter:'drop-shadow(0 1px 2px rgba(0,0,0,0.8))'}}>
+                              {z.s}
+                            </text>
+                          </g>);
+                        })}
+                        <circle cx={cx} cy={cy} r={maxR*0.12} fill="rgba(255,255,255,0.15)" stroke="rgba(255,255,255,0.9)" strokeWidth="2"/>
+                        <circle cx={cx} cy={cy} r={maxR*0.45} fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" strokeDasharray="6 6"/>
+                        <circle cx={cx} cy={cy} r={maxR} fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5"/>
+                        <text x={cx} y={cy} fill="white" fontSize="11" fontWeight="700" textAnchor="middle" alignmentBaseline="middle" style={{filter:'drop-shadow(0 1px 3px rgba(0,0,0,1))'}}>BS</text>
+                      </g>
+                    </svg>
+                  )}
+
+                  {/* Tracking polygon */}
+                  {trackingPoints.length>0 && (
+                    <svg className="tracking-svg" viewBox={`0 0 ${dim.width} ${dim.height}`}>
+                      {polyPath && <path d={polyPath} fill="rgba(249,115,22,0.12)" stroke="#f97316" strokeWidth="2" strokeDasharray={trackingPoints.length>2?'none':'6 4'}/>}
+                      {trackingPoints.map((p,i)=>(
+                        <circle key={i} cx={(p.x/100)*dim.width} cy={(p.y/100)*dim.height} r="5" fill="#f97316" stroke="white" strokeWidth="2"/>
+                      ))}
+                    </svg>
+                  )}
+
+                  {/* COM Marker */}
+                  <div className="com-marker" style={{left:`${center.x}%`,top:`${center.y}%`}} onMouseDown={startDrag}>
+                    <div className="com-label">C.O.M</div>
+                  </div>
+
+                  {/* North Indicator */}
+                  <div className="north-indicator">
+                    <span style={{fontSize:'1.1rem'}}>↑</span>
+                    <span>N {rotation >= 0 ? `+${rotation}` : rotation}°</span>
+                  </div>
+                </>)}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
